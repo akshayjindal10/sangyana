@@ -1,0 +1,5 @@
+# Original camera files stay on this Mac only: they're large and carry location metadata.
+Videos/sri-lanka/
+*.mov
+.DS_Store
+.claude/
