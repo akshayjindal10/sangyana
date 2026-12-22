@@ -121,3 +121,62 @@ if (days.length) {
     s.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), jump(s)));
   });
 }
+
+// 5. Galleries: full-screen viewer and a gentle drift on the offset photos.
+const shots = [...document.querySelectorAll(".gallery .shot")];
+if (shots.length) {
+  const lb = document.createElement("div");
+  lb.className = "lightbox";
+  lb.setAttribute("role", "dialog");
+  lb.setAttribute("aria-modal", "true");
+  lb.innerHTML = '<img alt=""><div class="lb-cap"></div><button class="lb-close" aria-label="Close">✕</button><button class="lb-prev" aria-label="Previous photo">←</button><button class="lb-next" aria-label="Next photo">→</button>';
+  document.body.appendChild(lb);
+  const img = lb.querySelector("img"), cap = lb.querySelector(".lb-cap");
+  let at = 0, opener = null;
+  const show = (i) => {
+    at = (i + shots.length) % shots.length;
+    const s = shots[at], src = s.querySelector("img");
+    img.src = src.currentSrc || src.src;
+    img.alt = src.alt;
+    cap.innerHTML = s.querySelector("figcaption").innerHTML;
+  };
+  const open = (i) => { opener = document.activeElement; show(i); lb.classList.add("open"); document.body.style.overflow = "hidden"; lb.querySelector(".lb-close").focus(); };
+  const close = () => { lb.classList.remove("open"); document.body.style.overflow = ""; opener?.focus?.(); };
+  shots.forEach((s, i) => {
+    const ph = s.querySelector(".photo");
+    ph.tabIndex = 0;
+    ph.setAttribute("role", "button");
+    ph.setAttribute("aria-label", "View photo: " + s.querySelector("img").alt);
+    ph.addEventListener("click", () => open(i));
+    ph.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open(i)));
+  });
+  lb.querySelector(".lb-close").addEventListener("click", close);
+  lb.querySelector(".lb-prev").addEventListener("click", () => show(at - 1));
+  lb.querySelector(".lb-next").addEventListener("click", () => show(at + 1));
+  lb.addEventListener("click", (e) => e.target === lb && close());
+  document.addEventListener("keydown", (e) => {
+    if (!lb.classList.contains("open")) return;
+    if (e.key === "Escape") close();
+    if (e.key === "ArrowLeft") show(at - 1);
+    if (e.key === "ArrowRight") show(at + 1);
+  });
+
+  const drifters = [...document.querySelectorAll("[data-drift]")];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (drifters.length && !calm) {
+    let ticking = false;
+    const drift = () => {
+      ticking = false;
+      if (innerWidth < 960) return;
+      const mid = innerHeight / 2;
+      drifters.forEach((d) => {
+        const r = d.getBoundingClientRect();
+        if (r.bottom < -200 || r.top > innerHeight + 200) return;
+        const off = (r.top + r.height / 2 - mid) * -0.06;
+        d.style.transform = `translateY(${off.toFixed(1)}px)`;
+      });
+    };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(drift); } }, { passive: true });
+    drift();
+  }
+}
