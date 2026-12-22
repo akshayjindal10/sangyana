@@ -488,6 +488,8 @@ figcaption {
 
 /* Scrollytelling: sticky map + chapters */
 .story { display: grid; grid-template-columns: 340px 1fr; gap: 90px; padding-bottom: 80px; }
+.chapters { min-width: 0; }
+@media (max-width: 1240px) { .story { grid-template-columns: 270px minmax(0, 1fr); gap: 54px; } }
 .map-col { position: relative; }
 .map-sticky { position: sticky; top: 112px; }
 .map-sticky .eyebrow { display: block; margin-bottom: 18px; }
@@ -550,6 +552,8 @@ figcaption {
 .gallery .shot.wide-tall { grid-column: 1 / -1; }
 .gallery .shot.wide-tall .photo { aspect-ratio: 16 / 10; }
 .gallery .shot.tall-solo { grid-column: 2 / span 4; }
+.gallery .shot.third { grid-column: span 2; }
+.gallery .shot.hero-shot .photo { aspect-ratio: 4 / 3; }
 .gallery.g1 .shot { grid-column: 1 / span 4; }
 .gallery figcaption { font-size: 15px; margin-top: 10px; }
 .gallery figcaption::before { content: ""; display: inline-block; width: 18px; height: 1px; background: var(--gold); vertical-align: middle; margin-right: 10px; }
@@ -619,7 +623,7 @@ figcaption {
   .facts strong { font-size: 36px; }
   .chapter .no { font-size: 60px; }
   .gallery { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .gallery .shot, .gallery.g1 .shot, .gallery .shot.tall-solo { grid-column: span 1; }
+  .gallery .shot, .gallery.g1 .shot, .gallery .shot.tall-solo, .gallery .shot.third { grid-column: span 1; }
   .gallery .shot.wide, .gallery .shot.wide-tall, .gallery.g1 .shot { grid-column: 1 / -1; }
   .gallery figcaption { font-size: 13px; }
   .timeline a { grid-template-columns: 40px 1fr; }
