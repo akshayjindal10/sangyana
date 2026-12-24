@@ -84,6 +84,8 @@ def table(title, rows, rename=None):
 
 def main():
     env = os.environ
+    addr = env.get("GMAIL_ADDRESS", "").strip()
+    print("Gmail address looks valid:", "@" in addr and "." in addr.split("@")[-1], f"({len(addr)} characters)")
     today = dt.datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
     start, end = today - dt.timedelta(days=1), today
     week_start = today - dt.timedelta(days=7)
