@@ -18,6 +18,7 @@ import json
 import os
 import smtplib
 import sys
+import urllib.error
 import urllib.request
 from email.message import EmailMessage
 
@@ -50,9 +51,12 @@ def fetch(token, account, start, end, week_start):
         "w": week_start.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }}).encode()
     req = urllib.request.Request(API, data=body, headers={
-        "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.load(r)
+        "Authorization": f"Bearer {token.strip()}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Cloudflare API HTTP {e.code}: {e.read().decode()[:800]} (token length {len(token.strip())})")
     if data.get("errors"):
         sys.exit("Cloudflare API error: " + json.dumps(data["errors"]))
     return data["data"]["viewer"]["accounts"][0]
@@ -83,7 +87,7 @@ def main():
     today = dt.datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
     start, end = today - dt.timedelta(days=1), today
     week_start = today - dt.timedelta(days=7)
-    d = fetch(env["CF_API_TOKEN"], env["CF_ACCOUNT_ID"], start, end, week_start)
+    d = fetch(env["CF_API_TOKEN"], env["CF_ACCOUNT_ID"].strip(), start, end, week_start)
 
     views, visits = totals(d["total"])
     wviews, wvisits = totals(d["week"])
