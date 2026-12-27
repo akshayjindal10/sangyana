@@ -673,17 +673,7 @@ figcaption {
 .our-story strong { font-weight: 500; color: var(--ink); }
 .sign-off { font-family: var(--display); font-style: italic; font-size: 24px; margin-top: 34px !important; color: var(--ink); }
 .sign-off span { display: block; margin-top: 10px; font-family: var(--body); font-style: normal; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
-.duo { padding: 10px 0 120px; }
-.duo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; max-width: 980px; margin: 0 auto; }
-.duo-card { margin: 0; padding-top: 30px; border-top: 1px solid rgba(74,46,34,.22); }
-.duo-card figcaption { display: grid; gap: 12px; margin: 0; font-style: normal; }
-.duo-name { font-family: var(--display); font-weight: 300; font-size: 44px; line-height: 1; color: var(--ink); }
-.duo-line { font-family: var(--display); font-style: italic; font-size: 19px; color: var(--ink-soft); }
-.duo-card a { font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--laterite); text-decoration: none; }
-.duo-card a:hover { color: var(--gold); }
 .nav a[aria-current="page"] { color: var(--gold-soft); }
 @media (max-width: 640px) {
-  .duo-grid { grid-template-columns: 1fr; gap: 56px; }
-  .duo { padding-bottom: 90px; }
 }
 .site-header .nav a[aria-current="page"] { color: var(--laterite); }
