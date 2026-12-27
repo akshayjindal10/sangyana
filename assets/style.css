@@ -677,3 +677,5 @@ figcaption {
 @media (max-width: 640px) {
 }
 .site-header .nav a[aria-current="page"] { color: var(--laterite); }
+
+.our-story .story-text a { color: var(--laterite); text-decoration: underline; text-underline-offset: 3px; }
