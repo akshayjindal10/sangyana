@@ -22,52 +22,99 @@ const revealer = new IntersectionObserver(
 );
 document.querySelectorAll(".reveal").forEach((el) => revealer.observe(el));
 
-// 3b. Home hero video: starts silent (browsers require it). "Sound on" lets the
-//     sound of the water in; it fades away as you scroll down past the hero,
-//     and comes back if you scroll up again.
+// 3b. Home hero: the sound of waves, on by default. Browsers refuse to play sound
+//     until the visitor clicks, taps or presses a key, so it starts at the first one.
+//     It fades away as you scroll past the hero and returns when you scroll back up.
+//     The waves are made here (soft noise that swells and draws back), so there is
+//     no audio file to download. The video itself always stays muted.
 const heroVideo = document.getElementById("hero-video");
 const soundBtn = document.querySelector(".sound-toggle");
 if (heroVideo && soundBtn) {
   const label = soundBtn.querySelector(".sound-label");
   const hero = heroVideo.closest(".hero");
-  let soundOn = false;
-  let audioCtx = null, gain = null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  let wanted = true, ctx = null, gain = null;
+  try { wanted = sessionStorage.getItem("waves") !== "off"; } catch {}
 
-  // Web Audio gives a smooth volume on every browser (iPhones ignore video.volume).
-  const setupAudio = () => {
-    if (audioCtx) return;
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    audioCtx = new Ctx();
-    gain = audioCtx.createGain();
-    gain.gain.value = 0;
-    audioCtx.createMediaElementSource(heroVideo).connect(gain).connect(audioCtx.destination);
+  const makeWaves = () => {
+    const rate = 22050, secs = 24, fade = rate, n = rate * secs;
+    const waves = [[0, 1], [6.8, .7], [12.4, .95], [18.9, .75]]; // start, size
+    const swell = new Float32Array(n);
+    for (const [t0, size] of waves) {
+      for (let i = 0; i < n; i++) {
+        const t = (i / rate - t0 + secs) % secs;
+        swell[i] += size * (t < 2.6 ? (t / 2.6) ** 2.2 : Math.exp(-(t - 2.6) / 1.9));
+      }
+    }
+    const buf = ctx.createBuffer(2, n, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const raw = new Float32Array(n + fade), out = buf.getChannelData(ch);
+      let deep = 0, soft = 0;
+      for (let i = 0; i < n + fade; i++) {
+        const s = Math.min(1, swell[i % n]), white = Math.random() * 2 - 1;
+        deep += (white - deep) * .02;                   // low rumble of the sea
+        soft += (white - soft) * (.08 + .42 * s);       // brighter hiss as a wave breaks
+        raw[i] = deep * (1 + 1.6 * s) + soft * (.03 + .3 * s * s);
+      }
+      for (let i = 0; i < n; i++) {                     // blend the ends so the loop is seamless
+        const k = i < fade ? i / fade : 1;
+        out[i] = raw[i] * Math.sqrt(k) + (k < 1 ? raw[n + i] * Math.sqrt(1 - k) : 0);
+      }
+    }
+    return buf;
   };
 
   // 1 at the top of the page, 0 once the hero has scrolled 80% out of view.
   const scrollVolume = () => {
-    const h = hero.offsetHeight || window.innerHeight;
-    const v = 1 - window.scrollY / (h * 0.8);
-    return Math.max(0, Math.min(1, v)) ** 1.6; // ease so the fade feels natural
+    const v = 1 - window.scrollY / ((hero.offsetHeight || innerHeight) * 0.8);
+    return Math.max(0, Math.min(1, v)) ** 1.6;
   };
-
+  const playing = () => !!ctx && ctx.state === "running";
   const applyVolume = (ramp = 0.25) => {
-    const target = soundOn ? scrollVolume() : 0;
-    if (gain) gain.gain.setTargetAtTime(target, audioCtx.currentTime, ramp / 3);
-    else heroVideo.volume = target;
+    if (gain) gain.gain.setTargetAtTime(wanted && !document.hidden ? 0.6 * scrollVolume() : 0, ctx.currentTime, ramp / 3);
+  };
+  const paint = () => {
+    const on = wanted && playing();
+    label.textContent = on ? "Sound on" : wanted ? "Tap for waves" : "Sound off";
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.setAttribute("aria-label", on ? "Turn wave sound off" : "Turn wave sound on");
+  };
+  const start = async () => {
+    if (!Ctx) return;
+    if (!ctx) {
+      ctx = new Ctx();
+      gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(ctx.destination);
+      const src = ctx.createBufferSource();
+      src.buffer = makeWaves();
+      src.loop = true;
+      src.connect(gain);
+      src.start();
+      ctx.onstatechange = () => { paint(); applyVolume(1.5); };
+    }
+    if (ctx.state !== "running") await ctx.resume().catch(() => {});
+    paint();
+    applyVolume(1.5);
   };
 
   soundBtn.addEventListener("click", () => {
-    soundOn = !soundOn;
-    setupAudio();
-    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-    heroVideo.muted = false; // gain node controls what we actually hear
-    heroVideo.play();
-    applyVolume(0.8);        // gentle fade in or out on toggle
-    label.textContent = soundOn ? "Sound on" : "Sound off";
-    soundBtn.setAttribute("aria-pressed", String(soundOn));
-    soundBtn.setAttribute("aria-label", soundOn ? "Turn sound off" : "Turn sound on");
+    wanted = !(wanted && playing());
+    try { sessionStorage.setItem("waves", wanted ? "on" : "off"); } catch {}
+    if (wanted) start();
+    else { applyVolume(0.8); paint(); }
   });
+
+  // First click, tap or key anywhere on the page lets the waves in.
+  const firstTouch = ["click", "touchend", "keydown"];
+  const onFirst = (e) => {
+    if (e.target.closest?.(".sound-toggle")) return; // the button looks after itself
+    if (wanted && !playing()) start();
+    if (playing()) firstTouch.forEach((t) => removeEventListener(t, onFirst));
+  };
+  firstTouch.forEach((t) => addEventListener(t, onFirst, { passive: true }));
+  document.addEventListener("visibilitychange", () => applyVolume(0.6));
+  paint();
 
   let ticking = false;
   window.addEventListener("scroll", () => {
@@ -81,6 +128,19 @@ if (heroVideo && soundBtn) {
     if (e.isIntersecting) heroVideo.play().catch(() => {});
     else heroVideo.pause();
   }).observe(hero);
+}
+
+// 3c. Silent clips inside the story play only while they are on screen.
+const clips = [...document.querySelectorAll(".gallery video")];
+if (clips.length) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) clips.forEach((v) => (v.controls = true));
+  else {
+    const seen = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) e.target.play().catch(() => {});
+      else e.target.pause();
+    }), { threshold: 0.25 });
+    clips.forEach((v) => seen.observe(v));
+  }
 }
 
 // 4. Journey page: draw the route day by day and light up the towns.
@@ -123,7 +183,7 @@ if (days.length) {
 }
 
 // 5. Galleries: full-screen viewer and a gentle drift on the offset photos.
-const shots = [...document.querySelectorAll(".gallery .shot")];
+const shots = [...document.querySelectorAll(".gallery .shot")].filter((s) => s.querySelector("img"));
 if (shots.length) {
   const lb = document.createElement("div");
   lb.className = "lightbox";
