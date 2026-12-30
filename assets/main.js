@@ -37,24 +37,31 @@ if (heroVideo && soundBtn) {
   try { wanted = sessionStorage.getItem("waves") !== "off"; } catch {}
 
   const makeWaves = () => {
-    const rate = 22050, secs = 24, fade = rate, n = rate * secs;
-    const waves = [[0, 1], [6.8, .7], [12.4, .95], [18.9, .75]]; // start, size
-    const swell = new Float32Array(n);
-    for (const [t0, size] of waves) {
-      for (let i = 0; i < n; i++) {
-        const t = (i / rate - t0 + secs) % secs;
-        swell[i] += size * (t < 2.6 ? (t / 2.6) ** 2.2 : Math.exp(-(t - 2.6) / 1.9));
-      }
-    }
+    const rate = 24000, secs = 36, fade = rate * 2, n = rate * secs;
+    const waves = [[0, .8, .35], [10.5, 1, .65], [21, .7, .45], [29, .9, .55]]; // start, size, left-to-right
     const buf = ctx.createBuffer(2, n, rate);
     for (let ch = 0; ch < 2; ch++) {
+      const swell = new Float32Array(n);
+      for (const [t0, size, pan] of waves) {
+        const side = size * Math.sqrt(ch ? pan : 1 - pan) * 1.3;
+        for (let i = 0; i < n; i++) {
+          const t = (i / rate - t0 + secs) % secs;      // gathers slowly, then draws back up the sand
+          const rise = t < 4 ? .5 - .5 * Math.cos(Math.PI * t / 4) : Math.exp(-(((t - 4) / 4.2) ** 1.3));
+          swell[i] += side * rise;
+        }
+      }
       const raw = new Float32Array(n + fade), out = buf.getChannelData(ch);
-      let deep = 0, soft = 0;
+      let p0 = 0, p1 = 0, p2 = 0, a1 = 0, a2 = 0, low = 0;
       for (let i = 0; i < n + fade; i++) {
         const s = Math.min(1, swell[i % n]), white = Math.random() * 2 - 1;
-        deep += (white - deep) * .02;                   // low rumble of the sea
-        soft += (white - soft) * (.08 + .42 * s);       // brighter hiss as a wave breaks
-        raw[i] = deep * (1 + 1.6 * s) + soft * (.03 + .3 * s * s);
+        p0 = .99765 * p0 + white * .099046;             // pink noise: softer than white
+        p1 = .963 * p1 + white * .2965164;
+        p2 = .57 * p2 + white * 1.0526913;
+        const pink = (p0 + p1 + p2 + white * .1848) * .12;
+        const k = .045 + .2 * s * s;                    // the wave opens up as it breaks
+        a1 += (pink - a1) * k; a2 += (a1 - a2) * k;
+        low += (a2 - low) * .002;                       // take out the boomy rumble
+        raw[i] = (a2 - low) * (.22 + 1.5 * s);
       }
       for (let i = 0; i < n; i++) {                     // blend the ends so the loop is seamless
         const k = i < fade ? i / fade : 1;
